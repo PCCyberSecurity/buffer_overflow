@@ -6,24 +6,28 @@ We will use the C programming language for these examples. Note that C and C++ a
 
 C is modeled after how the computer actually works - hence it being generally closer to the hardware and more performant, but also potentially more dangerous.
 
-We 
+Our goal is not to discourage C/C++ useage, but to train to use it properly. Security issues abound in every language and switching languages can help with certain classes of bugs, but are just as susecptable to other bugs.
 
 ## What is a buffer overflow?
 <img align="right" hspace="10" vspace="8" src="images/milk_overflow.svg" alt="A milk jug labeled input pours Christopher into a cup labeled name[8]. Christop fits; the overflow spills into the next cup, role[8], turning user into her. A memory band above shows both variables side by side." width="300">
 
-When you pour too much data into a small cup. The milk jug being too big for a dixie cup is a perfect example. We also end up with the memory next to the cup being the next cup (e.g. we put 2 cups next to each other - too much milk spils into the next cup).
+A buffer is just a chunk of memory. Think a "cup" of memory that is sized to hold something. When you pour too much data into a small cup it overflows. The milk jug being too big for a dixie cup is a perfect example. We also end up with the memory next to the cup being the next cup (e.g. we put 2 cups next to each other - too much milk spils into the next cup).
 
 Strings in C are a common culprit of buffer overflows. It is entirely possible to write secure C code, but it is also easy to write insecure code on accident.
+
+When a buffer overflow happens, it might not be visible (it overflowed but didn't hurt anything), or it might crash your app (annoying, now I have to start over), or if someone is clever, they can feed it their own code and run and RCE (Remote code execution exploit!). Often a hacker will look to see if the app crashes to give them a clue that they could feed it their own code.
 
 <br clear="right">
 
 ## What is the cause of a buffer overflow? Improper Validation and Sanitization!
 
-Many people blame C for being the cause of buffer overflows. There is a large group of people who are calling for abandoning C/C++ in favor of other "safer" languages. Rust and its group of developers have been quite loud about this recently.
+Many people blame C for being the cause of buffer overflows. There is a group of people who are calling for abandoning C/C++ in favor of other "safer" languages. Rust and its group of developers have been quite loud about this recently.
 
 I do agree - we need to train sofware developers better. We make youth take drivers ed and wear seatbelts in an attempt to make a dangerous thing safer. We need more of this in the C world. That has been happening - NASA has safe coding rules and many mission critical systems are written properly and safely in C and C++. More recent versions of C and C++ have adjusted training materials and added warnings/errors if you use bad practices to try and add seatbelts to the language.
 
-I would say that our issue isn't "buffer overflows". Our issue is not validating and santizing input before we use it. Almost ALL security issues trace back to this. Pair that with a buffer overflow, and we make a bad thing worse - but the root of the problem is - look at the cup size before you overfill it. That would fix "buffer overflows".  Rust "fixes" this by changing how the strings are made, but it doesn't fix the issue of not validate/sanitizing data first! NOTE - Ubuntu replace C written coreutils for Rust written coreutils - with (as of now google "ubuntu rust coreutils security issues") 113 security and logic issues. Our real solution is to do better at not assuming that data that comes in is clean as you can see with the rust version - it still had logic and validation/sanitation errors.
+I would say that our issue isn't "buffer overflows". Our issue is not validating and santizing input before we use it. Almost ALL security issues trace back to this. Pair that with a buffer overflow, and we make a bad thing worse - but the root of the problem is - look at the cup size before you overfill it. That would fix "buffer overflows".  Rust "fixes" this by changing how the strings are made (and adds automatic validation there), but it doesn't fix the issue of not validate/sanitizing data first!
+
+> Ubuntu replace C written coreutils for Rust written coreutils - with (as of now google "ubuntu rust coreutils security issues") 113 security and logic issues. Our real solution is to do better at not assuming that data that comes in is clean. You can see this with the rust version - it still had logic and validation/sanitation errors and I would bet that most of the issues are improper validation/sanitation of the data.
 
 ## What is a string?
 A string is the name we give to a list of characters. Comptuers don't think in words, they think in individual values. So ALL "words" are just a list of characters that we  chain together to make a list or array. We pick a spot in memory, and reserve the needed number of spots (we refer to these as bytes - 8 bits).
@@ -35,7 +39,9 @@ We record the starting point of the string (the address in memory where it is lo
 
 When you make a string variable in any language, the compilier figures out the actual address in memory for you (the variable points to the start of the string).  Some languages record the length of the string first, then the string (e.g. 5:Super - the length is just before the string).  Some languages (like c/c++) use a NULL terminated string - where we put a true zero after it (not the 0 on your keyboard, a \0 or NULL character that is different).
 
-In some languages, it ONLY makes the memory the size of the string (e.g. no extra space at the end). This seems more efficient, but if you add a character at the end, you have to find a whole new chunk of memory for the new sized string, then copy things over, then clean up the old memory (release it). This is how Python works, and it makes it safer (always have the right sized memory) but slower (you are always copying memory every time you change a string). Just note - there are advantages and disadvantages to each method.
+In some languages, it ONLY makes the memory the size of the string (e.g. no extra space at the end). This seems more efficient, but if you add a character at the end, you have to find a whole new chunk of memory for the new sized string, then copy things over, then clean up the old memory (release it). This is how Python works, and it makes it safer (always have the right sized memory) but slower (you are always copying memory every time you change a string).
+
+> There are advantages and disadvantages to each method. One of the performance advantages of C/C++ is not needing to find a new empty chunk of memory every time you change a string, but you have to make extra sure you are checking and validating things yourself.
 
 ## What is NULL?
 <img align="left" hspace="10" vspace="8" src="images/null_vs_zero.svg" alt="Two copies of I am a string in byte boxes with addresses. The first ends with the character 0 (decimal 48), crossed out with a no symbol, so reading continues into garbage bytes. The second ends with NULL \0 (decimal 0), marked with a green check: reading stops there." width="480">
@@ -46,8 +52,9 @@ We use the concept of NULL to mean Nothing (not Zero - that is a real value). It
 
 Notice in the image, that the ASCII value is below each character - space is actually 32.
 
-If we tried use the zero key (value 48) - then this string would confuse the computer: "The answer is 3000". It would think we were done after the "3". We need the \0: "The answer is 3000\0".
+If we tried use the zero key (value 48) - then this string would confuse the computer: "The answer is 3000". It would think we were done after the "3". We need the \0: "The answer is 3000\0". It is important that we don't forget to add the \0 NULL character at the end - yet another way we can mess up!
 
+> C++ has had a string class forever that deals with all of this for you (e.g. it mostly eliminates the basic buffer overflow issues). For most basic string operations, I use this and have even converted unsafe old C code to use these and fixed buffer overflow problems. Ultimatly I had to also fix the validation/sanitation part too in either case.
 
 <br clear="left">
 
@@ -56,11 +63,15 @@ If we tried use the zero key (value 48) - then this string would confuse the com
 
 In america, we have a small alphabet. We started with Ascii Strings (1 Byte per character - at one point it was 7 bits per character, 8 bits is extended ASCII). A byte allows up to 255 different values (0-255). This is plenty for our alphabet and numbers and basic symbols with room left over. This is NOT enough room for all the Chinese symbols which number in the 10s of thousands.
 
-Unicode is what we call it when we start allowing muti-byte characters (e.g. 16 bits per character). A 16 bit value can hold up to 65535 (0-65535) values per character.  It still works the same, just bigger. All modern operating systems (Windows, OSx, Linux, etc...) support unicode and have for decades. We will intentionally use just 8 Bit characters for our demonstration to make it easier.
+Unicode is what we call it when we start allowing muti-byte characters (e.g. 16 bits per character). A 16 bit value can hold up to 65535 (0-65535) values per character.  It still works the same, just bigger. All modern operating systems (Windows, OSx, Linux, etc...) support unicode and have for decades.
+
+> We will intentionally use just 8 Bit characters for our demonstration to make it easier.
 
 Cell phone texting uses emojis - The standars committee included emojis as actual font values so that when Android users sent a smiley to an Apple user, the "font" item would render properly. Unicode has lots of fun images/emojis that you can use.
 
-> When computers had 8K of ram, it was important to save space anywhere possible - hence using the smallest unit (byte) that you could to store our text. It wasn't a racist choice, it was a practical choice. Old teleprinters used as little as 5 bits per character for this reason.
+> When computers had 8K of ram, it was important to save space anywhere possible - hence using the smallest unit (byte) that you could to store our text. It wasn't a racist choice, it was a practical choice. Old teleprinters used as little as 5 bits per character for this reason. A modern app that just says "Hello World" on the screen is close to 16K in size - so it wouldn't even fit in the whole ram of an old computer.
+
+> Modern unicode can even be 32 bits per character. UTF8 is unicode that is 8 bits per character but can switch up to 16 bits per character mid stream using clever encoing.
 
 <br clear="right">
 
@@ -70,11 +81,13 @@ Cell phone texting uses emojis - The standars committee included emojis as actua
 
 One of the most common places we end up with buffer overflows is when we create a string. When making a new string (cup for our name), we give it a size - which tells the computer how big the buffer (memory chunk) should be (not how big the actual string is).
 
+> This is a BIG speedup - we can set how much ram we need at compile time, not try to find a free chunk of ram later (dynamic memory allocation - or find a free chunk of ram while the app is running is pretty slow).
+
 A string is any list of characters that isn't used for math (e.g. Name, Zip, Phone Number, Dates, Descriptions.....).  C likes to represent these as a list of characters in memory. We need to grab a chunk of memory and put the characters in.
 
 We also use a NULL (true zero - \0) character which is represented with \0 to end the string. This lets us know how long it really is, not just the chunk of memory reserved for it. We may need to add an extra character to the buffer (e.g. if we want to store 20 characters for the name, we need a buffer of 21 characters to fit the 20 character name AND the NULL at the end).
 
-We often make the chunk of memory a bit bigger since we don't always know what needs to fit in there later. If we make it too big - we waste memory. If we make it too small, we can't fit what we need in it. If we try to make the memory size an exact fit (like Python) we have to constantly find free chunks of memory and release them which causes more copying.
+We often make the chunk of memory a bit bigger since we don't always know what needs to fit in there later. If we make it too big - we waste memory. If we make it too small, we can't fit what we need in it. If we try to make the memory size an exact fit (like Python) we have to constantly find free chunks of memory and release them which causes more copying and slow ["find a free chunk" algorithms](https://johnnysswlab.com/the-price-of-dynamic-memory-allocation/).
 
 We spend a bit of time trying to figure out a good size (buffer) for our variables (the cup that holds our values).
 
@@ -89,16 +102,178 @@ In this scenario - if the users first name is longer, we would need to make a bi
 
 The next concept we need to understand is the Stack. When your code jumps to a new function, the system needs to keep track of where things are at so we can jump back later. We also need to keep track of our current work area (often referred to as local variables). Someone came up with the idea of the stack - each function call adds its stuff to the stack, and removes it when it is done.
 
-In memory - it is really just one long line. The addres for Slot 0 would be 0x000000000 on the far left (beginning), and it goes as far as we have memory. If we have 8 billion bytes (8 Gig of ram), the last slot would be 0x1FFFFFFFF. It makes sense to visualize the stack as vertical thing that grows downward. Most programming languages set aside a specific ammount of stack space when the app runs - so if you hear the tearm stack overflow (the site is named after that), that is where you run out of that space. Standard stack size on 64 bit linux is 8 Meg, though this can be tuned if needed (see ulimit command).
+In memory - it is really just one long line. The addres for Slot 0 would be 0x000000000 on the far left (beginning), and it goes as far as we have memory. If we have 8 billion bytes (8 Gig of ram), the last slot would be 0x1FFFFFFFF. It makes sense to visualize the stack as vertical thing that grows downward. Most programming languages set aside a specific ammount of stack space when the app runs - so if you hear the term stack overflow ([the site](https://stackoverflow.com) is named after that), that is where you run out of that space. Standard stack size on 64 bit linux is 8 Meg, though this can be tuned if needed (see ulimit command).
 
-Once we realize that we can flow out of our varaible, we start to see that we can overwrite the memory of the variable next to it. We can also write over important values in the stack such as the return address (where we go when we are done with this function).
+Once we realize that we can flow out of our varaible, we start to see that we can overwrite the memory of the variable next to it. We can also write over important values in the stack such as the return address (where we go when we are done with this function). This is literally the address of the next line of code to jump to when we are done here.
+
+> Thinking about that.... what if we wrote too much data to a variable and it flowed into this value... could we make the code jump somewhere else on purpose?
 
 ## Little Endian
 
-It is important to note that bytes can be placed in order in memor. Intel X86 (amd, intel) chips AND ARM chips (mac, android, ios, tablets) generally use little endian layout. This means that you end up writing values backwards. Mostly the compiler and language hide this from you, but when we write bad data on purpose, we will end up swapping the order around for the return address. You can see this in the graphic above. 
+It is important to note that bytes can be placed in different orders in memory. Intel X86 (amd, intel) chips AND ARM chips (mac, android, ios, tablets) generally use little endian layout. This means that you end up writing values backwards. Mostly the compiler and language hide this from you, but when we write bad data on purpose, we will end up swapping the order around for the return address. You can see this in the graphic above. 
 
-CPUs process the smallest byte first when doing math, and early chips read 1 bit at a time and started at the lower end - hence it would read bytes in reverse order. That is still there to preserve compatibility. Again - most language features hide this from you, but when we start monkeying around under the hood, we strat seeing what is actually happening when your code runs.
+CPUs process the smallest byte first when doing math, and early chips read 1 bit at a time and started at the lower end - hence it would read bytes in reverse order. That is still there to preserve compatibility. Again - most language features hide this from you, but when we start monkeying around under the hood, we start seeing what is actually happening when your code runs.
 
 > **Reference:** Intel, "[The 8008](https://www.intel.com/content/www/us/en/history/virtual-vault/articles/the-8008.html)," *Intel Virtual Vault*: the history of Intel's early 8-bit processor, from which today's x86 chips descend.
 
+## Prepping The Computer
 
+We will be using a current Linux Mint computer (22.3 at this time). This should work on any modern Linux, but you may need to adjust some things on your own (e.g. package names that we install might be different). You will need administrative access on this machine to complete these steps (e.g. sudo or su or root account).
+
+### Disable ASLR - Address Space Layout Randomization
+
+To help prevent exactly these kinds of attacks, operating systems can randomize where things get put in memory. We will need to disable this to make it easy for our demonstration
+
+> NOTE - This is a GOOD thing to keep on - don't leave this off forever! I advise you to do this on a sperate install in a virtual machine and not your main desktop.
+
+```
+sudo sysctl -w kernel.randomize_va_spacec=0
+```
+
+To turn this BACK on when done - reboot or set it back to 2 like so:
+```
+sudo sysctl -w kernel.randomize_va_spacec=2
+```
+
+### Install 32 Bit libraries
+
+We will use 32 Bit address space. We can tell the compiler we want a 32 Bit app instead of a 64 Bit app. We will need to install the 32 Bit versions of stuff so that we can make the app. As stated before with strings - we use 8 Bit characters to make this easier. We will also use 32 Bit memory space to make things easier.
+
+> Install the needed packages - This will install the complier and all the 32 Bit versions (e.g. i386 means 32 Bit, x64 means 64 Bit)
+
+```
+sudo apt update
+sudo apt install build-essential gcc-multilib g++-multilib libc6-dev-i386 libc6:i386 gdb binutils
+```
+
+## Compiling The Code
+
+Save this code as myapp.c somewhere you can find it (You desktop?).
+
+```c
+// To compile this - look at compile.sh
+// or manually: gcc -m32 -g -O0  -no-pie  -fno-stack-protector -z execstack -o myapp myapp.c
+
+// Need to pull in other peoples code so we don't have to write everything.
+
+// Standard I/O (Input/Output) - gives us things like print to screen and read keys
+#include <stdio.h>
+// String functions - lets us copy strings (strcpy)
+#include <string.h>
+
+
+// A function that should NEVER get called. We add the __attribute__((used)) so that the
+// compiler won't notice it isn't used and remove it.
+__attribute__((used)) void nevercall() {
+    printf("You should NEVER see this! - It isn't called from anywhere!\n");
+}
+
+
+// This function doesn't check to see if the cup is big enough for the jug of milk
+void vulnerable_function(char *new_first_name) {
+    // Some variables (cups) where we can store stuff. These get put on the stack.
+    char last_name[7] = "Smith";
+    char first_name[7];
+
+    // Copy the first name passed in (the milk jug) into the first_name variable (the dixie cup)
+    strcpy(first_name, new_first_name);
+
+    // Show some cheat information - this helps us see what we just did.
+    printf("First Name: %s\n", first_name);
+    printf("Last Name: %s\n", last_name);
+
+    // The return address (jump back to where we came from)
+    void *ret_address = __builtin_return_address(0);
+    printf("Return Address: %p\n", ret_address);
+
+    // At this point we are all done - the system will auto jump back to the return address
+}
+
+// All C/C++ apps start in the main function (or winmain in windows gui apps)
+int main(int argc, char **argv) {
+    if (argc > 1) {
+        // If the user passed in a parameter (e.b. myapp param1) then call the function and copy it into the first name
+        vulnerable_function(argv[1]);
+    }
+    // App is finished, return 0 to show we finished without error (that we know of).
+    printf("Done!\n\n");
+    return 0;
+}
+```
+
+From the terminal, you should be able to see this code there (e.g. if on your desktop: cd ~/Desktop )
+
+```
+ls     (looking for myapp.c)
+# Compiling Code with GCC
+gcc -m32 -g -O0  -no-pie  -fno-stack-protector -z execstack -o myapp myapp.c
+ls     (looking for myapp.c and myapp)
+```
+
+At this point, you should have the app (myapp) and should be able to run it:
+```
+./myapp   (should show "Done!")
+./myapp Ray  (should show Ray Smith, Return Address ???? Done!)
+```
+
+The code has one variable for the first name, and we pour the new first name (what we get from the command line) into the first name cup. We don't check how big it is.
+
+```
+./myapp RayAAAAAA  (This should overwrite the "Smith" value - we overflowed into the next variable)
+./myapp RayAAAAAAA  (Adding another A - notice we overwrite more of the last name)
+```
+How many values do we need to write before we run over the top of the next variable after last_name? You will know when the "return address" changes. The compiler knows we are a 32 Bit CPU (we told it we were) so it tries to align things to 32 Bit boundaries. CPUs access memory faster when we align with those boundaries (its 64 Bit boundaries on a 64 Bit CPU). That means you may end up with some extra padding between variables - hence why you might need more data than should fit in the 2 cups - there may be extra space between them.
+
+## Crashing on purpose...
+
+The first part shows a buffer overflow happening. The second, we add more "A"s to fill up the next item on purpose. If we are clever, we can write over the jump address and make the code go somewhere it isn't supposed to.
+
+### Objdump - Assembly Code
+
+We can look at the actual assembly code (computer code) produced. From this, we can grab any address we want and put it in the "return" address to get our code to jump there instead.
+
+```
+objdump -d myapp   (The whole listing)
+objdump -d myapp | grep nevercall
+```
+My "nevercall" function eded up at 08049186 - This is the "Hexadecimal" address of that function. You will need to run objdump yourself and get YOUR address. Remember it!
+
+### Little Endian Again
+
+Remember little endian? We will need to put our new return address in backwards because of little endian. If we do it right, it will print properly forward when we run our app, but we need to put it in backwards.
+
+> My address for the nevercall function is 08049186, so I will write it as: 86910408
+> Notice how the 2 digit pairs stay together, but you reverse the order of the pairs.
+
+### Bash terminal encoding...
+
+We need a way to write these values in the terminal so that they go in properly as the values we want, not as the "font" character. We can use the \x to indicate that we are passing hex values (which we are), but we need to add a $'' around the values so that they are translated correctly (each language has its version of this). We want bash to leave them alone and send them into the app as is.
+
+This will print "Encode This!"  - The hex value 20 is the space character, so \x20 will show a space.
+```
+echo $'Encode\x20This!'
+```
+
+We want to print our return address to the screen properly.
+```
+echo $'\x86\x91\x04\x08'
+```
+This should show a couple "?" characters. This is good in this case (there are no font images for these values).
+
+### Sending The Return Code
+
+Now that we can send our return code (substitute yours here if objdump gave you a different address for your nevercall function), we need to combine it with our other information. We will just wrap the whole thing with the $'' to make bash convert our \x?? values into the real numbers.
+
+```
+./myapp $'RayAAAA\x86\x91\x04\x08'
+```
+This should show the first name with Ray - followed by a few A's then the ?? values. We now just add an A (push the up arrow key to re-type the previous command) each time and run the same command again. Once we have added enough A's to overflow the first name, last name, then into the return code (you should start seeing the return code change), then we will end up with the message being printed "You should NEVER see this!......".  When you see that, you know that you properly overflowed the buffers and put the proper address of that function into the return code.
+
+
+## What Now?
+
+At this point, you were able to trick the app into running code it should never have run. Had this code been the "login" code, you may have been able to login without typing a username and password. 
+
+### RCE - Remote Code Execution
+
+If you are super clever - you can put your own code into the buffer and get it to jump to your own location.
