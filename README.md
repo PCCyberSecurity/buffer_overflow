@@ -4,6 +4,9 @@
 >
 > _This document was written by the author with AI assistance (text editing and diagram generation). All content has been reviewed by the author._
 
+> [!TIP]
+> **Watch the live demo:** [Buffer Overflow - Smashing the Stack (YouTube)](https://youtu.be/AfkKiJfjPP8)
+
 > [!WARNING]
 > **For education and authorized use only.** These techniques are meant to teach you how buffer overflows work so you can write safer code and defend against them. Only run these exercises on a machine you own or have explicit, written permission to test. Using them against systems you do not own is illegal and unethical. Do this on a throwaway install or virtual machine, not a production system.
 
